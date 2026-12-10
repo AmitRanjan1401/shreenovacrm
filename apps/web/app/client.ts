@@ -22,7 +22,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    const message = response.status >= 500 ? 'The CRM service is unavailable. Please try again.' : payload?.message;
+    const message = response.status === 503 && payload?.code === 'CRM_API_UNAVAILABLE'
+      ? 'The CRM API is not connected. Contact your workspace administrator.'
+      : response.status >= 500 ? 'The CRM service is unavailable. Please try again.' : payload?.message;
     throw new ApiError(typeof message === 'string' ? message : 'The request could not be completed.', response.status);
   }
   return response.json();
