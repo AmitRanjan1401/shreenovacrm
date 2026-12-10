@@ -44,14 +44,16 @@ function SalesAssistant({ data }: { data: DashboardData }) {
   </section>;
 }
 
-export default function Dashboard() {
-  const [data, setData] = useState<DashboardData>();
+export default function Dashboard({ previewData }: { previewData?: DashboardData }) {
+  const [liveData, setData] = useState<DashboardData>();
+  const data = previewData ?? liveData;
   const [projects, setProjects] = useState<DashboardData['projects']>([]);
   const [project, setProject] = useState('');
   const [days, setDays] = useState(30);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (previewData) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ days: String(days) });
     if (project) params.set('project', project);
@@ -74,20 +76,20 @@ export default function Dashboard() {
       controller.abort();
       window.clearInterval(interval);
     };
-  }, [project, days, revision]);
+  }, [project, days, revision, previewData]);
 
   const reset = () => { setData(undefined); setError(''); };
   const dateLabel = (date: string) => chartDate.format(new Date(date + 'T00:00:00Z'));
   const conversion = data?.total ? (data.converted / data.total * 100).toFixed(1) : '0.0';
   return <>
-    <div className="filters">
+    {!previewData && <div className="filters">
       <label><Building2 size={18} /><select aria-label="Project" value={project} onChange={event => { reset(); setProject(event.target.value); }}>
         <option value="">All Projects</option>{projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
       <label><CalendarDays size={18} /><select aria-label="Date range" value={days} onChange={event => { reset(); setDays(Number(event.target.value)); }}>
         {[7, 30, 90].map(range => <option key={range} value={range}>Last {range} Days</option>)}
       </select></label>
-    </div>
+    </div>}
     {error ? <section className="card empty" role="alert"><p>{error}</p><button onClick={() => { reset(); setRevision(value => value + 1); }}>Retry</button></section> :
       !data ? <section className="card empty" role="status">Loading dashboard…</section> : <>
         <div className="kpis">
@@ -123,17 +125,17 @@ export default function Dashboard() {
           </section>
           <SalesAssistant key={project + ':' + days} data={data} />
           <section className="card recent">
-            <div className="card-header"><h2><UsersRound />Recent Leads</h2><Link href="/leads">View All <ArrowRight size={16} /></Link></div>
+            <div className="card-header"><h2><UsersRound />Recent Leads</h2>{!previewData && <Link href="/leads">View All <ArrowRight size={16} /></Link>}</div>
             {data.recent.length ? <div className="table-scroll"><table><thead><tr><th>Lead Name</th><th>Source</th><th>Assigned To</th><th>Status</th><th>Last Activity</th></tr></thead><tbody>{data.recent.map(lead => <LeadRow key={lead.id} lead={lead} />)}</tbody></table></div> :
               <div className="empty">No leads for this period. <Link href="/leads">Open Leads & Enquiries</Link></div>}
           </section>
           <div className="stack">
             <section className="card overview">
-              <div className="card-header"><h2><Handshake />Team &amp; CP Overview</h2><Link href="/teams">View <ArrowRight size={15} /></Link></div>
+              <div className="card-header"><h2><Handshake />Team &amp; CP Overview</h2>{!previewData && <Link href="/teams">View <ArrowRight size={15} /></Link>}</div>
               <dl>{[['Channel Partners', data.units.partners], ['Sales Teams', data.units.teams], ['Sales Executives', data.units.employees]].map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{number.format(Number(value))}</dd></div>)}</dl>
             </section>
             <section className="card progress-card">
-              <div className="card-header"><h2><Building2 />Project Progress</h2><Link href="/projects">Projects <Plus size={15} /></Link></div>
+              <div className="card-header"><h2><Building2 />Project Progress</h2>{!previewData && <Link href="/projects">Projects <Plus size={15} /></Link>}</div>
               {data.projects.filter(item => !project || item.id === project).slice(0, 3).map(item => <div className="project-preview" key={item.id}>
                 <div className="project-icon"><Building2 size={25} /></div><div><strong>{item.name}</strong><span>{item.location}</span><progress aria-label={item.name + ' progress'} value={item.progress} max={100} /></div><strong>{item.progress}%</strong>
               </div>)}
@@ -142,7 +144,7 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="secondary-grid">
-          <section className="card overview"><div className="card-header"><h2><CalendarDays />Upcoming Site Visits</h2><Link href="/visits">View <ArrowRight size={15} /></Link></div>
+          <section className="card overview"><div className="card-header"><h2><CalendarDays />Upcoming Site Visits</h2>{!previewData && <Link href="/visits">View <ArrowRight size={15} /></Link>}</div>
             {data.upcoming.length ? <dl>{data.upcoming.map(visit => <div key={visit.id}><dt>{visit.lead.name} · {visit.lead.project.name}</dt><dd>{dateTime.format(new Date(visit.startsAt))}</dd></div>)}</dl> : <div className="empty">No upcoming site visits.</div>}
           </section>
           <section className="card overview"><div className="card-header"><h2><BarChart3 />Additional Metrics</h2></div>
