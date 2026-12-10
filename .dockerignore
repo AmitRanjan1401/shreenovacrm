@@ -1,0 +1,8 @@
+.env
+.env.*
+.tools
+.git
+node_modules
+**/.next
+**/dist
+packages/database/generated

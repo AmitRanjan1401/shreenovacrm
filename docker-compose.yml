@@ -1,0 +1,56 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      NOVA_RUNTIME_PASSWORD: ${NOVA_RUNTIME_PASSWORD}
+    volumes:
+      - nova_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/init-runtime.sh:/docker-entrypoint-initdb.d/10-runtime.sh:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/app.Dockerfile
+      args:
+        APP: api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://nova_runtime:${NOVA_RUNTIME_PASSWORD}@db:5432/${POSTGRES_DB}
+      MIGRATION_DATABASE_URL: ""
+      API_HOST: 0.0.0.0
+    command: npm run start -w @nova/api
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/app.Dockerfile
+      args:
+        APP: web
+        INTERNAL_API_URL: http://api:4000
+    command: npm run start -w @nova/web
+    depends_on:
+      - api
+  nginx:
+    profiles: ["app"]
+    image: nginx:stable-alpine
+    volumes:
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - web
+volumes:
+  nova_data:

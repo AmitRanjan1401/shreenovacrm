@@ -1,0 +1,35 @@
+{
+  "name": "shreenovatech-crm",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.11"
+  },
+  "scripts": {
+    "dev:web": "npm run dev -w @nova/web",
+    "dev:api": "npm run dev -w @nova/api",
+    "db:generate": "prisma generate --config packages/database/prisma.config.ts",
+    "db:migrate": "prisma migrate deploy --config packages/database/prisma.config.ts",
+    "setup:admin": "node --env-file=.env scripts/bootstrap.mjs",
+    "db:seed": "node --env-file=.env scripts/bootstrap.mjs --demo",
+    "check": "npm run check --workspaces --if-present",
+    "lint": "eslint apps scripts tests",
+    "test": "node --test tests/*.test.mjs",
+    "build": "npm run build --workspaces --if-present",
+    "setup:assignee": "node --env-file=.env scripts/assignment-target.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "dotenv": "^17.0.0",
+    "eslint": "^9.39.0",
+    "prisma": "^7.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.50.0"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

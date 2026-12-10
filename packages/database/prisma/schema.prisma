@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PLATFORM_ADMIN
+  COMPANY_ADMIN
+  SALES_EXECUTIVE
+}
+
+enum LeadStage {
+  NEW
+  ASSIGNED
+  CONTACTED
+  INTERESTED
+  QUALIFIED
+  FOLLOW_UP
+  SITE_VISIT_SCHEDULED
+  SITE_VISIT_COMPLETED
+  NEGOTIATION
+  BOOKING
+  CONVERTED
+  NOT_INTERESTED
+  LOST
+  DUPLICATE
+}
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+  users     User[]
+  projects  Project[]
+  orgUnits  OrganizationUnit[]
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  email        String
+  name         String
+  passwordHash String
+  role         Role
+  active       Boolean  @default(true)
+  createdAt    DateTime @db.Timestamptz(6) @default(now())
+  sessions     Session[]
+  leads        Lead[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, id])
+}
+
+model Session {
+  digest    String   @id
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+
+  @@index([tenantId, expiresAt])
+}
+
+model OrganizationUnit {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  parentId  String?  @db.Uuid
+  parent    OrganizationUnit? @relation("OrganizationTree", fields: [tenantId, parentId], references: [tenantId, id])
+  children  OrganizationUnit[] @relation("OrganizationTree")
+  name      String
+  kind      String
+  active    Boolean  @default(true)
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+
+  @@unique([tenantId, id])
+  @@index([tenantId, parentId])
+}
+
+model Project {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  location  String
+  progress  Int      @default(0)
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+  leads     Lead[]
+  inventory InventoryUnit[]
+
+  @@unique([tenantId, id])
+}
+
+model Lead {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  projectId   String    @db.Uuid
+  project     Project   @relation(fields: [tenantId, projectId], references: [tenantId, id])
+  ownerId     String?   @db.Uuid
+  owner       User?     @relation(fields: [tenantId, ownerId], references: [tenantId, id])
+  name        String
+  phone       String
+  email       String?
+  source      String
+  stage       LeadStage @default(NEW)
+  budget      Decimal?  @db.Decimal(16, 2)
+  consent    Boolean   @default(false)
+  followUpAt DateTime?
+  deletedAt  DateTime?
+  createdAt  DateTime @db.Timestamptz(6)  @default(now())
+  updatedAt  DateTime @db.Timestamptz(6)  @updatedAt
+  visits     SiteVisit[]
+  bookings   Booking[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, projectId, phone])
+  @@index([tenantId, projectId, createdAt])
+}
+
+model SiteVisit {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  leadId    String   @db.Uuid
+  lead      Lead     @relation(fields: [tenantId, leadId], references: [tenantId, id])
+  startsAt  DateTime
+  status    String   @default("Scheduled")
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+
+  @@index([tenantId, startsAt])
+}
+
+model InventoryUnit {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  projectId String   @db.Uuid
+  project   Project  @relation(fields: [tenantId, projectId], references: [tenantId, id])
+  code      String
+  unitType  String
+  status    String   @default("Available")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  bookings  Booking[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, projectId, code])
+}
+
+model Booking {
+  unitId    String?  @db.Uuid
+  unit      InventoryUnit? @relation(fields: [tenantId, unitId], references: [tenantId, id], onDelete: NoAction)
+  status    String   @default("Confirmed")
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  leadId    String   @db.Uuid
+  lead      Lead     @relation(fields: [tenantId, leadId], references: [tenantId, id])
+  amount    Decimal  @db.Decimal(16, 2)
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  entityId  String
+  createdAt DateTime @db.Timestamptz(6) @default(now())
+
+  @@index([tenantId, createdAt])
+}
