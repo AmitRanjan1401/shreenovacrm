@@ -66,6 +66,14 @@ New leads in the `NEW` stage rotate through active, configured partners, teams a
 
 Use Site Visits to schedule or manage lead visits. Inventory & Bookings creates project units and records or cancels bookings with exact decimal amounts. Dashboard date filters group records by UTC day. The funnel follows the lead cohort selected by those filters.
 
+## Vercel frontend
+
+In Vercel, select the Next.js preset and set the Root Directory to `apps/web`. Use the default build and output settings and select Node.js 24.x. Leave the monorepo source option enabled so Vercel can use the workspace lockfile.
+
+Deploy the NestJS API separately with PostgreSQL. In the Vercel environment, set `INTERNAL_API_URL` to the hosted HTTPS API origin, without the `/api` suffix or a trailing slash. On the API host, set `WEB_ORIGIN` to the exact Vercel frontend origin, set `COOKIE_SECURE=true`, and configure `DATABASE_URL` for the restricted PostgreSQL runtime role. Apply migrations with the operator database connection and bootstrap the workspace before signing in.
+
+The repository-root build compiles both applications and generates the Prisma client before compiling NestJS.
+
 ## Verification
 
 ```powershell
